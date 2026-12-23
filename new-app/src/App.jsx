@@ -55,6 +55,7 @@ import About from "./components/pages/About";
 import Contact from "./components/pages/Contact";
 import Vehicle from "./components/pages/Vehicle";
 import LoginPage from "./components/pages/Login";
+import AdminDashboard from "../admin-pannel/Dashboard";
 
 
 function App() {
@@ -79,6 +80,10 @@ function App() {
 
   if (pathname === "/vehicles") {
     return <Vehicle />;
+  }
+
+  if (pathname === "/admin-pannel") {
+    return <AdminDashboard />;
   }
 
   if (pathname === "/login") {
