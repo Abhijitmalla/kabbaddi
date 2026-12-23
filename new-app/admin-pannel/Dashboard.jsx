@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
 import {
   ArrowRight,
   BarChart3,
@@ -516,8 +517,22 @@ function OrderBreakdownDonut({ totalOrders }) {
   );
 }
 
+const ADMIN_ME_URL = 'http://localhost:5000/api/admin-auth/me';
+
+function getStoredAdmin() {
+  const rawAdmin =
+    localStorage.getItem('adminUser') || sessionStorage.getItem('adminUser');
+  if (!rawAdmin) return null;
+  try {
+    return JSON.parse(rawAdmin);
+  } catch {
+    return null;
+  }
+}
+
 export default function AdminDashboard({ onLogout }) {
   const [isLoggedOut, setIsLoggedOut] = useState(false);
+  const [adminProfile, setAdminProfile] = useState(() => getStoredAdmin());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [activeNav, setActiveNav] = useState('dashboard');
@@ -534,6 +549,42 @@ export default function AdminDashboard({ onLogout }) {
   const [formLocation, setFormLocation] = useState('');
   const [formNote, setFormNote] = useState('');
   const [toastMessage, setToastMessage] = useState('');
+
+  useEffect(() => {
+    const token =
+      localStorage.getItem('adminToken') || sessionStorage.getItem('adminToken');
+    if (!token || isLoggedOut) return;
+
+    let cancelled = false;
+    axios
+      .get(ADMIN_ME_URL, {
+        headers: { Authorization: `Bearer ${token}` },
+        withCredentials: true,
+      })
+      .then(({ data }) => {
+        if (!cancelled && data?.success && data?.admin) {
+          setAdminProfile(data.admin);
+        }
+      })
+      .catch((err) => {
+        if (
+          !cancelled &&
+          err.response &&
+          (err.response.status === 401 || err.response.status === 403)
+        ) {
+          localStorage.removeItem('adminToken');
+          localStorage.removeItem('adminUser');
+          sessionStorage.removeItem('adminToken');
+          sessionStorage.removeItem('adminUser');
+          setAdminProfile(null);
+          setIsLoggedOut(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedOut]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -649,6 +700,7 @@ export default function AdminDashboard({ onLogout }) {
     sessionStorage.removeItem('adminUser');
     setAdminMenuOpen(false);
     setMobileDrawerOpen(false);
+    setAdminProfile(null);
     if (onLogout) {
       onLogout();
     } else {
@@ -659,13 +711,19 @@ export default function AdminDashboard({ onLogout }) {
   if (isLoggedOut) {
     return (
       <AdminLogin
-        onAuthSuccess={() => {
+        onAuthSuccess={(data) => {
+          setAdminProfile(data?.admin || data?.user || getStoredAdmin());
           setIsLoggedOut(false);
           setActiveNav('dashboard');
         }}
       />
     );
   }
+
+  const adminName = adminProfile?.full_name || adminProfile?.fullName || 'Admin';
+  const adminInitial = adminName.charAt(0).toUpperCase() || 'A';
+  const adminRoleLabel =
+    adminProfile?.role === 'staff_admin' ? 'Staff Admin' : 'Super Admin';
 
   const activeNavObj =
     SIDEBAR_ITEMS.find((item) => item.id === activeNav) || SIDEBAR_ITEMS[0];
@@ -706,18 +764,18 @@ export default function AdminDashboard({ onLogout }) {
         {(!sidebarCollapsed || isMobile) && (
           <div className="px-4 py-4 border-b border-white/10 flex items-center gap-3">
             <div className="w-11 h-11 rounded-full bg-slate-100 text-[#0B1E42] font-extrabold text-lg flex items-center justify-center shrink-0 shadow-xs">
-              A
+              {adminInitial}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-white leading-tight">
-                Admin
+              <p className="text-sm font-bold text-white leading-tight truncate">
+                {adminName}
               </p>
               <button
                 type="button"
                 onClick={() => setActiveNav('settings')}
                 className="inline-flex items-center gap-1 text-[11px] text-slate-300 hover:text-[#FFCC00] mt-0.5 cursor-pointer"
               >
-                <span>Super Admin</span>
+                <span>{adminRoleLabel}</span>
                 <ChevronDown className="w-3 h-3" />
               </button>
             </div>
@@ -913,9 +971,11 @@ export default function AdminDashboard({ onLogout }) {
                 className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 transition cursor-pointer"
               >
                 <span className="w-7 h-7 rounded-full bg-[#07183B] text-white text-xs font-bold flex items-center justify-center">
-                  A
+                  {adminInitial}
                 </span>
-                <span className="text-xs font-bold text-slate-800">Admin</span>
+                <span className="text-xs font-bold text-slate-800 max-w-[110px] truncate">
+                  {adminName}
+                </span>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
               </button>
 

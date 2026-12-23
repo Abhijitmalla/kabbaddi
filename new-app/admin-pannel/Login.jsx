@@ -14,11 +14,11 @@ import {
   UserCog,
 } from 'lucide-react';
 
-const ADMIN_API_URL = 'http://localhost:5000/api/auth/admin/login';
+const ADMIN_AUTH_BASE_URL = 'http://localhost:5000/api/admin-auth';
 
 const ADMIN_ROLES = [
-  { id: 'superadmin', label: 'Super Admin', icon: ShieldCheck },
-  { id: 'staff', label: 'Staff Admin', icon: UserCog },
+  { id: 'super_admin', label: 'Super Admin', icon: ShieldCheck },
+  { id: 'staff_admin', label: 'Staff Admin', icon: UserCog },
 ];
 
 const SECURITY_PILLARS = [
@@ -86,7 +86,7 @@ function saveAdminSession(token, adminUser, persist) {
 }
 
 export default function AdminLogin({ onAuthSuccess }) {
-  const [adminRole, setAdminRole] = useState('superadmin');
+  const [adminRole, setAdminRole] = useState('super_admin');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -94,10 +94,10 @@ export default function AdminLogin({ onAuthSuccess }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
-  const [showDemoAction, setShowDemoAction] = useState(false);
 
   const completeLogin = (data) => {
-    saveAdminSession(data.token, data.user, rememberMe);
+    const adminProfile = data.admin || data.user || null;
+    saveAdminSession(data.token, adminProfile, rememberMe);
     if (onAuthSuccess) {
       onAuthSuccess(data);
     } else {
@@ -109,7 +109,6 @@ export default function AdminLogin({ onAuthSuccess }) {
     e.preventDefault();
     setError('');
     setInfoMessage('');
-    setShowDemoAction(false);
 
     if (!identifier.trim()) {
       setError('Please enter your admin email or username.');
@@ -119,17 +118,14 @@ export default function AdminLogin({ onAuthSuccess }) {
       setError('Please enter your password.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
-    }
 
     setIsLoading(true);
     try {
       const { data } = await axios.post(
-        ADMIN_API_URL,
+        `${ADMIN_AUTH_BASE_URL}/login`,
         {
           identifier: identifier.trim(),
+          emailOrUsername: identifier.trim(),
           password,
           role: adminRole,
           rememberMe,
@@ -141,38 +137,25 @@ export default function AdminLogin({ onAuthSuccess }) {
       );
 
       if (!data?.success) {
-        setError(data?.message || 'Invalid administrator credentials.');
+        setError(data?.message || 'Invalid login credentials.');
         return;
       }
 
       completeLogin(data);
     } catch (err) {
-      if (err.response && err.response.status !== 404) {
+      if (err.response) {
         setError(
           err.response.data?.message ||
             'Invalid administrator credentials. Please try again.'
         );
       } else {
         setError(
-          'Admin authentication endpoint is unavailable on http://localhost:5000.'
+          'Unable to connect to the server. Please make sure the backend is running on http://localhost:5000.'
         );
-        setShowDemoAction(true);
       }
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleDemoLogin = () => {
-    completeLogin({
-      success: true,
-      token: 'demo-admin-session',
-      user: {
-        fullName: 'Administrator',
-        email: identifier.trim() || 'admin@kabadiwala.com',
-        role: adminRole,
-      },
-    });
   };
 
   return (
@@ -293,20 +276,9 @@ export default function AdminLogin({ onAuthSuccess }) {
 
           {/* Error / Info Alerts */}
           {error && (
-            <div className="mt-4 bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 rounded-xl space-y-2">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
-                <span>{error}</span>
-              </div>
-              {showDemoAction && (
-                <button
-                  type="button"
-                  onClick={handleDemoLogin}
-                  className="w-full py-1.5 px-3 rounded-lg bg-[#0B224E] hover:bg-[#13326D] text-[#FFCC00] font-bold text-xs transition cursor-pointer"
-                >
-                  Continue to Admin Dashboard (Preview Mode)
-                </button>
-              )}
+            <div className="mt-4 bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 rounded-xl flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
+              <span>{error}</span>
             </div>
           )}
 
@@ -418,7 +390,7 @@ export default function AdminLogin({ onAuthSuccess }) {
           </form>
 
           {/* Back to Storefront */}
-          <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+          <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-center text-xs">
             <a
               href="/"
               className="inline-flex items-center gap-1.5 font-semibold text-slate-600 hover:text-[#0B224E] transition"
@@ -426,14 +398,6 @@ export default function AdminLogin({ onAuthSuccess }) {
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Storefront</span>
             </a>
-
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              className="font-bold text-[#1D4ED8] hover:underline cursor-pointer"
-            >
-              Demo Preview &rarr;
-            </button>
           </div>
         </section>
       </main>
